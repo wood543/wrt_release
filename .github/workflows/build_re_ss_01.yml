@@ -1,0 +1,131 @@
+name: Build RE-SS-01 (jdcloud_re-ss-01)
+# Separate workflow for .231 AX1800 / RE-SS-01.
+# FIRST BUILD/FLASH ORDER: .231 first, then .232, then .233 last.
+# by wood 自用
+
+run-name: Build - jdcloud_re-ss-01 - by wood 自用
+
+on:
+  workflow_dispatch:
+    inputs:
+      add_fragments:
+        required: false
+        description: Add config fragments, comma separated
+        type: string
+        default: ap_wood
+      remove_fragments:
+        required: false
+        description: Remove default config fragments, comma separated; NEVER use nss
+        type: string
+        default: proxy,docker_deps
+
+env:
+  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  MODEL: jdcloud_ipq60xx_immwrt
+  OUTPUT_DEVICE: jdcloud_re-ss-01
+  BOARD_NAME: jdcloud,re-ss-01
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/local/lib/android || true
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /opt/ghc || true
+          sudo rm -rf /usr/local/.ghcup || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}" || true
+          docker system prune -af || true
+          sudo -E apt-get autoremove --purge -y || true
+          sudo -E apt-get clean || true
+          df -hT
+
+      - name: Checkout
+        uses: actions/checkout@v7.0.0
+
+      - name: Build System Setup
+        run: sudo bash wrt_core/ci/setup_ci_environment.sh
+
+      - name: Set Build Date and Timezone
+        run: |
+          sudo -E timedatectl set-timezone "Asia/Shanghai"
+          export BUILD_DATE=$(TZ=UTC-8 date +"%y.%m.%d_%H.%M.%S")
+          echo "BUILD_DATE=$BUILD_DATE" >> $GITHUB_ENV
+
+      - name: Pre Clone
+        run: ./wrt_core/ci/pre_clone_action.sh ${{ env.MODEL }}
+
+      - name: Cache Dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ./action_build/.ccache
+            ./action_build/staging_dir/host
+            ./action_build/staging_dir/toolchain-*
+          key: openwrt-build-v1-${{ matrix.os }}-${{ hashFiles('repo_flag') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            openwrt-build-v1-${{ matrix.os }}-${{ hashFiles('repo_flag') }}-
+
+      - name: Refresh the cache
+        run: |
+          for dir in ./action_build/staging_dir/{host,toolchain-*}/stamp; do
+            if [ -d "$dir" ]; then
+              find "$dir" -type f -exec touch {} +
+            fi
+          done
+
+      - name: Machine Information (Pre-build)
+        run: |
+          echo "=============== Pre-build Snapshot ==============="
+          echo "Model: ${{ env.MODEL }}"
+          echo "Output device: ${{ env.OUTPUT_DEVICE }} (${{ env.BOARD_NAME }})"
+          echo "Time: $(date '+%F %T %Z')"
+          echo "Runner: ${RUNNER_NAME} (${RUNNER_OS}/${RUNNER_ARCH})"
+          echo "Kernel: $(uname -r)"
+          free -h
+          df -hT
+
+      - name: Build Firmware
+        env:
+          ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments || 'ap_wood' }}
+          REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments || 'proxy,docker_deps' }}
+        run: |
+          set -euo pipefail
+          case ",${REMOVE_CONFIG_FRAGMENTS}," in *,nss,*) echo "remove_fragments=nss is not allowed" >&2; exit 1;; esac
+          ./build.sh ${{ env.MODEL }}
+          # only .231 RE-SS-01 output is collected
+          if ! find ./firmware -maxdepth 1 -type f -name '*${{ env.OUTPUT_DEVICE }}*' | grep -q .; then
+            echo "No firmware for ${{ env.OUTPUT_DEVICE }} found" >&2
+            ls -la ./firmware || true
+            exit 1
+          fi
+
+      - name: Cache Status
+        run: |
+          echo "========cache status========"
+          du -sh ./action_build/.ccache 2>/dev/null || true
+          du -sh ./action_build/staging_dir 2>/dev/null || true
+
+      - name: Machine Information (Post-build)
+        run: |
+          echo "=============== Post-build Snapshot ==============="
+          echo "Time: $(date '+%F %T %Z')"
+          echo "[Build Outputs]"
+          du -sh ./firmware 2>/dev/null || true
+          echo "Firmware file count: $(ls -1 ./firmware 2>/dev/null | wc -l)"
+          find ./firmware -maxdepth 1 -type f -name '*${{ env.OUTPUT_DEVICE }}*' -printf '%f\\n' 2>/dev/null | sort || true
+
+      - name: Upload Firmware (jdcloud_re-ss-01 only)
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: ${{ env.BUILD_DATE }}_${{ env.OUTPUT_DEVICE }}_by-wood
+          if-no-files-found: error
+          path: |
+            ./firmware/*${{ env.OUTPUT_DEVICE }}*
+            ./firmware/Packages.manifest
