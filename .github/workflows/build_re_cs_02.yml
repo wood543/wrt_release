@@ -99,8 +99,7 @@ jobs:
           REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments || env.REMOVE_CONFIG_FRAGMENTS_DEFAULT }}
         run: |
           set -euo pipefail
-          test "${REMOVE_CONFIG_FRAGMENTS}" != "nss"
-          test "${REMOVE_CONFIG_FRAGMENTS}" != *nss*
+          case ",${REMOVE_CONFIG_FRAGMENTS}," in *,nss,*) echo "remove_fragments=nss is not allowed" >&2; exit 1;; esac
           ./build.sh ${{ env.MODEL }}
           # only .233 RE-CS-02 output is collected
           if ! find ./firmware -maxdepth 1 -type f -name '*${{ env.OUTPUT_DEVICE }}*' | grep -q .; then
