@@ -24,8 +24,6 @@ env:
   MODEL: jdcloud_ipq60xx_immwrt
   OUTPUT_DEVICE: jdcloud_re-cs-02
   BOARD_NAME: jdcloud,re-cs-02
-  ADD_CONFIG_FRAGMENTS_DEFAULT: ap_233
-  REMOVE_CONFIG_FRAGMENTS_DEFAULT: proxy,docker_deps
 
 jobs:
   build:
@@ -95,8 +93,8 @@ jobs:
 
       - name: Build Firmware
         env:
-          ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments || env.ADD_CONFIG_FRAGMENTS_DEFAULT }}
-          REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments || env.REMOVE_CONFIG_FRAGMENTS_DEFAULT }}
+          ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments || 'ap_233' }}
+          REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments || 'proxy,docker_deps' }}
         run: |
           set -euo pipefail
           case ",${REMOVE_CONFIG_FRAGMENTS}," in *,nss,*) echo "remove_fragments=nss is not allowed" >&2; exit 1;; esac
@@ -121,8 +119,7 @@ jobs:
           echo "[Build Outputs]"
           du -sh ./firmware 2>/dev/null || true
           echo "Firmware file count: $(ls -1 ./firmware 2>/dev/null | wc -l)"
-          find ./firmware -maxdepth 1 -type f -name '*${{ env.OUTPUT_DEVICE }}*' -printf '%f
-' 2>/dev/null | sort || true
+          find ./firmware -maxdepth 1 -type f -name '*${{ env.OUTPUT_DEVICE }}*' -printf '%f\\n' 2>/dev/null | sort || true
 
       - name: Upload Firmware (jdcloud_re-cs-02 only)
         uses: actions/upload-artifact@v7.0.1
