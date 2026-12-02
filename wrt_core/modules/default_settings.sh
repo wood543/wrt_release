@@ -19,6 +19,10 @@ else
     install -Dm544 "$BASE_PATH/files/uci-defaults/992_set-wifi-uci.sh" "$wifi_defaults_path"
 fi
 
+# by wood 自用: 993 remote feeds + label; 994 plugins disabled
+install -Dm544 "$BASE_PATH/files/uci-defaults/993_clear_remote_feeds.sh" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/993_clear_remote_feeds.sh"
+install -Dm544 "$BASE_PATH/files/uci-defaults/994_disable_plugin_services.sh" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/994_disable_plugin_services.sh"
+
     if [ -f "$BUILD_DIR/package/emortal/autocore/files/tempinfo" ]; then
         if [ -f "$BASE_PATH/files/misc/tempinfo" ]; then
             \cp -f "$BASE_PATH/files/misc/tempinfo" "$BUILD_DIR/package/emortal/autocore/files/tempinfo"
