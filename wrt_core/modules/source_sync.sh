@@ -202,6 +202,11 @@ update_dockerman() {
         \rm -rf dockerman
         cd "$BUILD_DIR"
 
+        # CONFIG_USE_APK=y: apk rejects leading-v package versions (e.g. v0.5.26 -> 0.5.26).
+        if [ -f "$path/Makefile" ]; then
+            sed -i 's/^PKG_VERSION:=v/PKG_VERSION:=/' "$path/Makefile"
+        fi
+
         echo "dockerman 更新完成"
     fi
 }
