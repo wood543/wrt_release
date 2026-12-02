@@ -172,8 +172,8 @@ _sync_luci_lib_docker() {
     # CONFIG_USE_APK=y: apk rejects leading-v package versions (e.g. v0.3.4 -> 0.3.4).
     if [ -f "$lib_path/Makefile" ]; then
         sed -i \
-            -e 's/^PKG_VERSION[[:space:]]*:=[[:space:]]*v\\([0-9][0-9A-Za-z.-]*\\)[[:space:]]*$/PKG_VERSION:=\\1/' \
-            -e 's/^PKG_VERSION[[:space:]]*=[[:space:]]*v\\([0-9][0-9A-Za-z.-]*\\)[[:space:]]*$/PKG_VERSION:=\\1/' \
+            -e 's/^PKG_VERSION[[:space:]]*:=[[:space:]]*v\([0-9][0-9A-Za-z.-]*\)[[:space:]]*$/PKG_VERSION:=\1/' \
+            -e 's/^PKG_VERSION[[:space:]]*=[[:space:]]*v\([0-9][0-9A-Za-z.-]*\)[[:space:]]*$/PKG_VERSION:=\1/' \
             "$lib_path/Makefile"
     fi
 }
