@@ -59,6 +59,27 @@ fix_airoha_npu_luci_mk() {
     done < <(find "$package_dir" -type f -name Makefile -print0)
 }
 
+copy_local_packages_to_feed_dir() {
+    # by wood 自用: wrt_core/packages/ 下自带的包(honk、vmlinux-btf 等)
+    # 原样拷进 custom_feed;只有被 .config 选中才会编译。
+    local target_dir="$1"
+    local local_pkg_root="$BASE_PATH/packages"
+    local pkg_dir
+    local pkg_name
+
+    [ -d "$local_pkg_root" ] || return 0
+
+    for pkg_dir in "$local_pkg_root"/*/; do
+        [ -f "$pkg_dir/Makefile" ] || continue
+        pkg_name=$(basename "$pkg_dir")
+        if ! rm -rf "$target_dir/$pkg_name" || ! cp -a "$pkg_dir" "$target_dir/$pkg_name"; then
+            echo "错误：无法拷贝本地包 $pkg_name 到 $target_dir" >&2
+            return 1
+        fi
+        echo "已加入本地包：$pkg_name"
+    done
+}
+
 register_local_feed_source() {
     local custom_feed_dir="$1"
     local feeds_path="$2"
@@ -95,6 +116,7 @@ install_custom_feed() {
         luci-app-passwall nikki luci-app-nikki mihomo-meta
         open-app-filter luci-app-oaf lucky luci-app-lucky luci-app-easytier
         luci-app-emmc-health luci-app-airoha-npu
+        honk vmlinux-btf luci-app-honk luci-lib-daeuniverse
     )
     local custom_feed_sources=()
     local missing_feed_dirs=()
@@ -174,6 +196,11 @@ install_custom_feed() {
     fi
 
     if ! fix_emmc_health_luci_js_deps "$custom_feed_dir/luci-app-emmc-health"; then
+        rm -rf "$custom_feed_dir"
+        return 1
+    fi
+
+    if ! copy_local_packages_to_feed_dir "$custom_feed_dir"; then
         rm -rf "$custom_feed_dir"
         return 1
     fi

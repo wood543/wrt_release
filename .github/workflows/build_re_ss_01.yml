@@ -10,9 +10,9 @@ on:
     inputs:
       add_fragments:
         required: false
-        description: Add config fragments, comma separated
+        description: Add config fragments, comma separated (ap_wood = general firmware; honk = honk + vmlinux-btf, drop it if that part fails)
         type: string
-        default: ap_wood
+        default: ap_wood,honk
       remove_fragments:
         required: false
         description: Remove default config fragments, comma separated; NEVER use nss
@@ -93,7 +93,7 @@ jobs:
 
       - name: Build Firmware
         env:
-          ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments || 'ap_wood' }}
+          ADD_CONFIG_FRAGMENTS: ${{ inputs.add_fragments || 'ap_wood,honk' }}
           REMOVE_CONFIG_FRAGMENTS: ${{ inputs.remove_fragments || 'proxy,docker_deps' }}
         run: |
           set -euo pipefail
