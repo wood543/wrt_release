@@ -5,7 +5,9 @@ remove_uhttpd_dependency() {
     local config_path="$BUILD_ROOT/.config"
     local luci_makefile_path="$BUILD_ROOT/feeds/luci/collections/luci/Makefile"
 
-    if grep -q "CONFIG_PACKAGE_luci-app-quickfile=y" "$config_path"; then
+    # .config 由设备配置 + compile_base + 片段拼接,同一选项可能出现多次,以最后一次为准
+    # (by wood 自用 2026-12-04:设备配置 quickfile=y、片段 =n 时原来的 grep 会误删 luci-light)
+    if [ "$(grep '^CONFIG_PACKAGE_luci-app-quickfile=' "$config_path" | tail -n 1)" = "CONFIG_PACKAGE_luci-app-quickfile=y" ]; then
         if [ -f "$luci_makefile_path" ]; then
             sed -i '/luci-light/d' "$luci_makefile_path"
             echo "Removed uhttpd (luci-light) dependency as luci-app-quickfile (nginx) is enabled."
