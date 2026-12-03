@@ -1,0 +1,22 @@
+#!/bin/sh
+# by wood 自用: /etc/usbip-autobind.list 里列出的 USB 设备(VID:PID)插上/开机时自动交给 usbip
+# 只在 usbipd 已启用时动作;列表为空或没启用 USB/IP 时什么都不做
+[ "$ACTION" = "add" ] || exit 0
+[ "$DEVTYPE" = "usb_device" ] || exit 0
+/etc/init.d/usbipd enabled 2>/dev/null || exit 0
+L=/etc/usbip-autobind.list
+[ -s "$L" ] || exit 0
+V=$(cat "/sys$DEVPATH/idVendor" 2>/dev/null)
+P=$(cat "/sys$DEVPATH/idProduct" 2>/dev/null)
+[ -n "$V" ] && [ -n "$P" ] || exit 0
+sed 's/#.*//' "$L" | tr -d ' \t' | grep -qix "$V:$P" || exit 0
+[ -e "/sys/bus/usb/drivers/usbip-host/$DEVICENAME" ] && exit 0
+(
+	[ -d /sys/bus/usb/drivers/usbip-host ] || modprobe usbip-host 2>/dev/null
+	i=0
+	while [ ! -d /sys/bus/usb/drivers/usbip-host ] && [ "$i" -lt 30 ]; do
+		sleep 1; i=$((i + 1))
+	done
+	sleep 2
+	usbip bind -b "$DEVICENAME" 2>&1 | logger -t usbip-autobind
+) &

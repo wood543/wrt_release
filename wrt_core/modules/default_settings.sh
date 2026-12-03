@@ -22,6 +22,9 @@ fi
 # by wood 自用: 993 remote feeds + label; 994 plugins disabled
 install -Dm544 "$BASE_PATH/files/uci-defaults/993_clear_remote_feeds.sh" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/993_clear_remote_feeds.sh"
 install -Dm544 "$BASE_PATH/files/uci-defaults/994_disable_plugin_services.sh" "$BUILD_DIR/package/base-files/files/etc/uci-defaults/994_disable_plugin_services.sh"
+# by wood 自用 2026-12-04: root 无密码时交互登录强制改密;USB/IP 通用热插拔绑定(列表为空/usbipd 未启用时不动作)
+install -Dm644 "$BASE_PATH/files/profile.d/99-wood-force-passwd.sh" "$BUILD_DIR/package/base-files/files/etc/profile.d/99-wood-force-passwd.sh"
+install -Dm644 "$BASE_PATH/files/hotplug/90-usbip-autobind" "$BUILD_DIR/package/base-files/files/etc/hotplug.d/usb/90-usbip-autobind"
 
     if [ -f "$BUILD_DIR/package/emortal/autocore/files/tempinfo" ]; then
         if [ -f "$BASE_PATH/files/misc/tempinfo" ]; then
