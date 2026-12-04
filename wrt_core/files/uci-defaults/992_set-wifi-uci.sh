@@ -1,43 +1,56 @@
 #!/bin/sh
 # /etc/uci-defaults/992_set-wifi-uci.sh
-# by wood 自用: no generated default key/SSID/IP; no hardcoded WiFi key.
-# .231/.232: disable generated WiFi first boot; user configures later.
-# .233 jdcloud,re-cs-02: preserve HomeAG-OPN (cannot stop); disable generated JDC APs; radio2 not disabled; phy2-ap0 remains.
+# by wood 自用: 不内置任何 WiFi 密码;全新安装时 WiFi 默认关闭。
+# - 只在"全新安装"时动手(LAN 还是固件默认地址、也没跑过 wood-ap-setup.sh);
+#   保留配置刷机 / 从别的固件带配置刷过来时什么都不改(2026-12-04 .231 事故)。
+# - .231/.232(jdcloud,re-ss-01):默认 SSID 5G = AX1800-5G,2.4G = AX1800;
+#   加密 psk2、没有密码、禁用。启用前在 LuCI 或 wood-ap-setup.sh 里填密码。
+# - .233(jdcloud,re-cs-02):保留 HomeAG-OPN(不能停);其余生成的 AP 关闭。
 
-. /lib/functions.sh
+# 和 wrt_core/update.sh 的 LAN_ADDR 保持一致(tests/runtime_files.sh 会检查)
+WOOD_DEFAULT_LAN='192.168.7.1'
+
+wood_fresh_install() {
+    [ -f /etc/wood-setup.done ] && return 1
+    lan_ip=$(uci -q get network.lan.ipaddr)
+    [ "${lan_ip%%/*}" = "$WOOD_DEFAULT_LAN" ]
+}
+wood_fresh_install || exit 0
 
 board_name=$(cat /tmp/sysinfo/board_name 2>/dev/null || echo unknown)
 
-# disable generated/default radios first boot
-for radio in radio0 radio1 radio2; do
-    if uci -q get wireless.$radio.type >/dev/null 2>&1; then
-        # .233 HomeAG-OPN uses radio2; cannot stop it
-        if [ "$board_name" = "jdcloud,re-cs-02" ] && [ "$radio" = "radio2" ]; then
-            uci -q set wireless.$radio.country='CN' || true
-            uci -q set wireless.$radio.cell_density='0' || true
-            continue
-        fi
-        uci -q set wireless.$radio.disabled='1' || true
-        uci -q set wireless.$radio.country='CN' || true
-        uci -q set wireless.$radio.cell_density='0' || true
+# 射频:关闭、CN
+for radio in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-device$/\1/p'); do
+    # .233 HomeAG-OPN 用 radio2,不能停
+    if [ "$board_name" = "jdcloud,re-cs-02" ] && [ "$radio" = "radio2" ]; then
+        uci -q set wireless.$radio.country='CN'
+        uci -q set wireless.$radio.cell_density='0'
+        continue
     fi
+    uci -q set wireless.$radio.disabled='1'
+    uci -q set wireless.$radio.country='CN'
+    uci -q set wireless.$radio.cell_density='0'
 done
 
-# disable generated AP interfaces and remove generated keys, except .233 HomeAG-OPN
-for iface in $(uci show wireless 2>/dev/null | sed -n 's/^wireless\.\([a-zA-Z0-9_]*\)\.mode=.*/\1/p' | sort -u); do
-    mode=$(uci -q get wireless.$iface.mode 2>/dev/null || echo "")
-    if [ "$mode" = "ap" ]; then
-        # .233 HomeAG-OPN cannot stop; do not disable/delete its key
-        if [ "$board_name" = "jdcloud,re-cs-02" ] && [ "$iface" = "HomeAG-OPN" ]; then
-            continue
-        fi
-        uci -q set wireless.$iface.disabled='1' || true
-        uci -q delete wireless.$iface.key 2>/dev/null || true
+# AP:关闭、删掉生成的密码;re-ss-01 改成默认名称
+for iface in $(uci -q show wireless | sed -n 's/^wireless\.\([^.=]*\)=wifi-iface$/\1/p'); do
+    [ "$(uci -q get wireless.$iface.mode)" = "ap" ] || continue
+    if [ "$board_name" = "jdcloud,re-cs-02" ] && [ "$iface" = "HomeAG-OPN" ]; then
+        continue
     fi
+    if [ "$board_name" = "jdcloud,re-ss-01" ]; then
+        band=$(uci -q get wireless."$(uci -q get wireless.$iface.device)".band)
+        case "$band" in
+            5g) uci -q set wireless.$iface.ssid='AX1800-5G' ;;
+            2g) uci -q set wireless.$iface.ssid='AX1800' ;;
+        esac
+        uci -q set wireless.$iface.encryption='psk2'
+    fi
+    uci -q set wireless.$iface.disabled='1'
+    uci -q delete wireless.$iface.key
 done
 
-# no generated default key/SSID; .233 HomeAG-OPN untouched
 uci commit wireless
 
-# 不执行 wifi reload;.233 保留 HomeAG-OPN;.231/.232 保持禁用,刷后手工配置
+# 不执行 wifi reload;刷后用 wood-ap-setup.sh 或 LuCI 填密码再启用
 exit 0

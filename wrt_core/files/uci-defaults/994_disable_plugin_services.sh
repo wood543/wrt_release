@@ -3,6 +3,17 @@
 # 路由/漫游核心服务不在这里关: dawn umdns wpad network firewall dnsmasq odhcpd
 # dropbear rpcd uhttpd cron sysntpd urngd log。
 # 2026-12-04: 固件改为通用用途(AP 角色由刷后脚本 wood-ap-setup.sh 设置)。
+# 2026-12-04: 只在"全新安装"时关服务;保留配置刷机时不动(和 992 同样的判断)。
+
+# 和 wrt_core/update.sh 的 LAN_ADDR 保持一致(tests/runtime_files.sh 会检查)
+WOOD_DEFAULT_LAN='192.168.7.1'
+
+wood_fresh_install() {
+    [ -f /etc/wood-setup.done ] && return 1
+    lan_ip=$(uci -q get network.lan.ipaddr)
+    [ "${lan_ip%%/*}" = "$WOOD_DEFAULT_LAN" ]
+}
+wood_fresh_install || exit 0
 
 svc_off() {
     if [ -x "/etc/init.d/$1" ]; then

@@ -51,10 +51,18 @@ mkdir -p "$(dirname "$HOTPLUG")"
 printf '/sbin/wifi config\nubus call network.wireless retry\n' >"$HOTPLUG"
 fix_default_set
 fix_default_set
-check_install uci-defaults/992_set-wifi-uci.sh package/base-files/files/usr/libexec/992_set-wifi-uci.sh 755
-[[ ! -e "$BUILD_DIR/package/base-files/files/etc/uci-defaults/992_set-wifi-uci.sh" ]]
-[[ $(grep -Fc '/usr/libexec/992_set-wifi-uci.sh --hotplug' "$HOTPLUG") == 1 ]]
-echo "PASS: owrt uses one executable libexec hook and removes the legacy hook"
+check_install uci-defaults/992_set-wifi-uci.sh package/base-files/files/etc/uci-defaults/992_set-wifi-uci.sh 544
+[[ ! -e "$BUILD_DIR/package/base-files/files/usr/libexec/992_set-wifi-uci.sh" ]]
+[[ $(grep -Fc '992_set-wifi-uci' "$HOTPLUG") == 0 ]]
+echo "PASS: owrt installs 992 as a normal uci-defaults script and leaves the wifi hotplug alone"
+
+# by wood 自用: 992/994 判断"全新安装"用的默认 LAN 必须和 update.sh 一致
+lan=$(sed -n 's/^LAN_ADDR="\(.*\)"$/\1/p' "$BASE_PATH/update.sh")
+[[ -n "$lan" ]]
+for f in 992_set-wifi-uci.sh 994_disable_plugin_services.sh; do
+    grep -qx "WOOD_DEFAULT_LAN='$lan'" "$BASE_PATH/files/uci-defaults/$f"
+done
+echo "PASS: 992/994 default LAN matches update.sh ($lan)"
 
 mkdir "$WORK/core"
 cp -a "$BASE_PATH/modules" "$WORK/core/modules"
